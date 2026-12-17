@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Nurgül İçin</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #000;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      max-width: 100vw;
+      max-height: 100dvh;
+      aspect-ratio: 9 / 16;
+      background: #000;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <script>
+    // --- KİŞİSEL BİLGİLER (hepsi ayarlandı) ---
+    const ISIM = "NURGÜL";
+    const NOT = "İyikim";
+    const TARIH = "29.03.2023";
+    const SURE_MS = 9500; // Animasyon süresi (9.5 saniye)
+    // -----------------------------------------
+
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+    const W = 540;
+    const H = 960;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Çiçekleri kasmadan çizmek için önbellek katmanı
+    const bgCanvas = document.createElement("canvas");
+    bgCanvas.width = W * dpr;
+    bgCanvas.height = H * dpr;
+    const bgCtx = bgCanvas.getContext("2d");
+    bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    bgCtx.font = "bold 6.5px 'Courier New', Courier, monospace";
+    bgCtx.textAlign = "center";
+    bgCtx.textBaseline = "middle";
+
+    const pts = [];
+    const harfler = (ISIM.trim() || "*").replace(/\s+/g, "").toLocaleUpperCase("tr-TR");
+    let charIdx = 0;
+    const pickChar = () => harfler[charIdx++ % harfler.length];
+    const clamp255 = (v) => Math.max(0, Math.min(255, Math.round(v)));
+
+    function pushPt(x, y, r, g, b, order, ch) {
+      pts.push({
+        x,
+        y,
+        color: `rgb(${clamp255(r)},${clamp255(g)},${clamp255(b)})`,
+        order,
+        ch
+      });
+    }
+
+    // 1) Buket kağıdı (alt pembe koni ve ince kurdele bandı)
+    for (let row = 0; row < 48; row++) {
+      const t = row / 47;
+      const yBottom = 538;
+      const yTop = 314;
+      const y = yBottom - t * (yBottom - yTop);
+      const halfW = 28 + t * 186;
+      const cols = Math.max(10, Math.floor(halfW / 2.6));
+      for (let col = 0; col <= cols; col++) {
+        const u = (col / cols) * 2 - 1;
+        const x = W / 2 + u * halfW;
+        const fold = Math.sin(u * Math.PI * 3.5) * 0.12 + Math.cos(u * Math.PI * 7) * 0.04;
+        const shade = Math.max(0.35, Math.min(1.2, 0.72 + 0.25 * (1 - Math.abs(u)) + fold));
+        const yCurve = y - Math.pow(Math.abs(u), 1.9) * 18;
+        let r = 168 * shade;
+        let g = 108 * shade;
+        let b = 128 * shade;
+        if (t > 0.08 && t < 0.14 && Math.abs(u) < 0.94) {
+          r = 215 * shade;
+          g = 178 * shade;
+          b = 194 * shade;
+        }
+        pushPt(x, yCurve, r, g, b, t * 0.24 + Math.random() * 0.03, pickChar());
+      }
+    }
+
+    // 2) Yapraklar
+    for (let l = 0; l < 16; l++) {
+      const ang = -Math.PI * 0.88 + (l / 15) * Math.PI * 0.76;
+      const len = 95 + Math.random() * 90;
+      for (let step = 0; step < 22; step++) {
+        const u = step / 21;
+        const w = Math.sin(u * Math.PI) * 13;
+        for (let v = -1; v <= 1; v += 1) {
+          const px = W / 2 + Math.cos(ang) * (u * len + 44) - Math.sin(ang) * v * w;
+          const py = 316 + Math.sin(ang) * (u * len + 34) + Math.cos(ang) * v * w;
+          pushPt(px, py, 34 + u * 24, 66 + u * 34, 42 + u * 18, 0.22 + u * 0.11, ".");
+        }
+      }
+    }
+
+    // 3) Güller (altın açılı spiral)
+    function addRose(cx, cy, size, baseOrder) {
+      const total = 460;
+      for (let i = 0; i < total; i++) {
+        const t = i / (total - 1);
+        const angle = i * 2.39996;
+        const rad = size * Math.sqrt(t);
+        const petalWave = 1 + 0.14 * Math.sin(angle * 5 + t * 8);
+        const x = cx + Math.cos(angle) * rad * petalWave;
+        const y = cy + Math.sin(angle) * rad * petalWave * 0.86;
+        const ring = 0.5 + 0.5 * Math.sin(t * 22);
+        const shade = 0.42 + 0.46 * t + 0.14 * ring;
+        pushPt(
+          x,
+          y,
+          205 * shade + 28 * t,
+          92 * shade + 65 * t,
+          128 * shade + 48 * t,
+          baseOrder + t * 0.11 + Math.random() * 0.015,
+          pickChar()
+        );
+      }
+    }
+
+    // 4) Zambaklar (6 yapraklı yıldız form)
+    function addLily(cx, cy, size, tilt, baseOrder, spin) {
+      for (let p = 0; p < 6; p++) {
+        const a = spin + p * (Math.PI * 2 / 6);
+        const petalLen = size * (p % 2 === 0 ? 1.0 : 0.90);
+        for (let iu = 0; iu < 24; iu++) {
+          const u = iu / 23;
+          const width = Math.sin(Math.pow(u, 0.85) * Math.PI) * (1 - 0.25 * u) * size * 0.34;
+          const stepsV = Math.max(2, Math.round(width / 2.9));
+          for (let iv = -stepsV; iv <= stepsV; iv++) {
+            const v = iv / stepsV;
+            const curve = Math.sin(u * Math.PI) * size * 0.06;
+            const lx = Math.cos(a) * (u * petalLen) - Math.sin(a) * (v * width + curve * (p % 2 === 0 ? 0.3 : -0.3));
+            const ly = (Math.sin(a) * (u * petalLen) + Math.cos(a) * (v * width)) * tilt;
+            let r, g, b;
+            if (u < 0.20) {
+              const blend = u / 0.20;
+              r = 165 + blend * 55;
+              g = 195 + blend * 10;
+              b = 115 + blend * 15;
+            } else {
+              const edge = Math.pow(Math.abs(v), 1.6);
+              const tipGlow = u > 0.72 ? (u - 0.72) / 0.28 : 0;
+              const centerStripe = Math.exp(-Math.pow(v * 3.8, 2)) * (1 - u * 0.5);
+              r = 178 + edge * 68 + tipGlow * 28 - centerStripe * 15;
+              g = 38 + edge * 142 + tipGlow * 105 + centerStripe * 28;
+              b = 104 + edge * 112 + tipGlow * 75 - centerStripe * 12;
+              if (u > 0.18 && u < 0.55 && Math.abs(v) < 0.55 && Math.random() < 0.06) {
+                r *= 0.45; g *= 0.35; b *= 0.45;
+              }
+            }
+            pushPt(
+              cx + lx,
+              cy + ly,
+              r, g, b,
+              baseOrder + u * 0.14 + Math.random() * 0.015,
+              u > 0.20 ? pickChar() : "*"
+            );
+          }
+        }
+      }
+      for (let s = 0; s < 6; s++) {
+        const sa = spin + 0.3 + s * (Math.PI * 2 / 6);
+        for (let k = 1; k <= 5; k++) {
+          const dist = (k / 5) * size * 0.28;
+          const sx = cx + Math.cos(sa) * dist;
+          const sy = cy + Math.sin(sa) * dist * tilt;
+          if (k === 5) {
+            pushPt(sx, sy, 235, 195, 95, baseOrder + 0.15, "•");
+            pushPt(sx + 2, sy, 185, 95, 55, baseOrder + 0.15, "•");
+          } else {
+            pushPt(sx, sy, 220, 230, 185, baseOrder + 0.145, ".");
+          }
+        }
+      }
+    }
+
+    // Buketi yerleştir
+    addRose(206, 248, 48, 0.33);
+    addRose(336, 242, 48, 0.36);
+    addRose(270, 162, 46, 0.39);
+    addRose(160, 188, 38, 0.42);
+    addRose(382, 186, 38, 0.45);
+
+    addLily(150, 232, 74, 0.78, 0.48, 0.25);
+    addLily(390, 226, 74, 0.78, 0.54, 0.55);
+    addLily(216, 134, 64, 0.76, 0.60, 0.85);
+    addLily(328, 136, 66, 0.76, 0.66, 0.38);
+    addLily(270, 268, 86, 0.80, 0.73, 0.16);
+
+    // Aralara minik beyaz-pembe ışıltı noktaları
+    for (let i = 0; i < 65; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const rad = 35 + Math.random() * 145;
+      const sx = W / 2 + Math.cos(a) * rad * 1.05;
+      const sy = 212 + Math.sin(a) * rad * 0.72;
+      if (sy > 72 && sy < 328) {
+        pushPt(sx, sy, 245, 220, 235, 0.89 + Math.random() * 0.06, "·");
+      }
+    }
+
+    pts.sort((a, b) => a.order - b.order);
+
+    const faintLines = [
+      "329  points.add(grid[mask], color[mask], PAPER_M)",
+      "330  middle = a[0, cols].mean()"
+    ];
+
+    const codeLines = [
+      `# ${TARIH} - Nurgül için özel`,
+      `import math`,
+      ``,
+      `def build_bouquet(isim="${ISIM}"):`,
+      `    start_date = "${TARIH}"`,
+      `    petals = 6`,
+      `    wrap = "soft_rose"`,
+      `    for flower in ["lily", "rose"]:`,
+      `        angle = math.pi * 2 / petals`,
+      `        draw_mosaic(isim, angle)`,
+      ``,
+      `def message():`,
+      `    return "${NOT}"`,
+      ``,
+      `build_bouquet("${ISIM}")`,
+      `print(message())`
+    ];
+
+    function getLineColor(line) {
+      const t = line.trim();
+      if (t.startsWith("#")) return "#6c7a89";
+      if (t.startsWith("def ") || t.startsWith("for ") || t.startsWith("import ") || t.startsWith("return ")) {
+        return "#e08fb4";
+      }
+      if (t.includes(`"${ISIM}"`) || t.includes(`"${TARIH}"`) || t.includes(`"${NOT}"`)) {
+        return "#f2d0a9";
+      }
+      return "#cfd2dc";
+    }
+
+    let startTime = null;
+    let rafId = null;
+    let drawnCount = 0;
+
+    function draw(now) {
+      const ts = Number.isFinite(now) ? now : performance.now();
+      if (startTime === null) startTime = ts;
+      const elapsed = Math.max(0, ts - startTime);
+      const progress = Math.min(1, elapsed / SURE_MS);
+
+      const targetCount = Math.min(
+        pts.length,
+        Math.max(0, Math.floor(pts.length * Math.pow(progress, 0.92)))
+      );
+      while (drawnCount < targetCount) {
+        const p = pts[drawnCount++];
+        bgCtx.fillStyle = p.color;
+        bgCtx.fillText(p.ch, p.x, p.y);
+      }
+
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, W, H);
+      ctx.drawImage(bgCanvas, 0, 0, W, H);
+
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "rgba(255,255,255,0.52)";
+      ctx.font = "12px 'Courier New', Courier, monospace";
+      ctx.fillText("nurgul.dev", 28, 562);
+
+      ctx.fillStyle = "rgba(200,205,215,0.2)";
+      ctx.font = "10.5px 'Courier New', Courier, monospace";
+      faintLines.forEach((fl, i) => ctx.fillText(fl, 28, 585 + i * 14));
+
+      const lineY0 = 626;
+      const lineStep = 16.5;
+      const totalChars = codeLines.join("\n").length;
+      const codeProgress = Math.min(1, progress * 1.08);
+      let charsLeft = Math.floor(totalChars * codeProgress);
+      let lastLineX = 62;
+      let lastLineY = lineY0;
+      let cursorPlaced = false;
+
+      ctx.font = "12px 'Courier New', Courier, monospace";
+      for (let li = 0; li < codeLines.length; li++) {
+        const line = codeLines[li];
+        if (charsLeft < 0) break;
+        const shown = line.slice(0, charsLeft);
+        const y = lineY0 + li * lineStep;
+
+        ctx.fillStyle = "#4d4d57";
+        ctx.fillText(String(238 + li).padStart(3, " "), 24, y);
+
+        ctx.fillStyle = getLineColor(line);
+        ctx.fillText(shown, 62, y);
+
+        if (charsLeft <= line.length && !cursorPlaced) {
+          lastLineX = 62 + ctx.measureText(shown).width;
+          lastLineY = y;
+          cursorPlaced = true;
+        }
+        charsLeft -= line.length + 1;
+      }
+
+      if (!cursorPlaced) {
+        const last = codeLines[codeLines.length - 1];
+        lastLineX = 62 + ctx.measureText(last).width;
+        lastLineY = lineY0 + (codeLines.length - 1) * lineStep;
+      }
+
+      if (Math.floor(elapsed / 450) % 2 === 0) {
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(lastLineX + 2, lastLineY - 6, 6, 12);
+      }
+
+      if (progress >= 0.92) {
+        const fade = Math.min(1, (elapsed - SURE_MS * 0.92) / 900);
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#f5b8d1";
+        ctx.font = "bold 22px 'Courier New', Courier, monospace";
+        ctx.fillText(NOT, W / 2, 912);
+        ctx.fillStyle = "rgba(245, 184, 209, 0.58)";
+        ctx.font = "11px 'Courier New', Courier, monospace";
+        ctx.fillText(`${TARIH}  •  Tekrar izlemek için dokun`, W / 2, 938);
+        ctx.restore();
+      }
+
+      rafId = requestAnimationFrame(draw);
+    }
+
+    function restart() {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      bgCtx.clearRect(0, 0, W, H);
+      drawnCount = 0;
+      startTime = null;
+      rafId = requestAnimationFrame(draw);
+    }
+
+    canvas.addEventListener("click", restart);
+    restart();
+  </script>
+</body>
+</html>
